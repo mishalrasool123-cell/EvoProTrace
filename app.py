@@ -96,6 +96,72 @@ def group_files(file_infos, threshold=0.5):
             )
     return groups
 
+    
+    def make_ss_label_table(pdb_bytes, chain):
+    """Build a label table from HELIX/SHEET records. Returns CSV bytes or None."""
+    text = pdb_bytes.decode("utf-8", errors="replace")
+    elements = []
+    seen_el = set()
+    residues = []
+    seen_res = set()
+
+    for line in text.splitlines():
+        record = line[:6]
+        rng = None
+        try:
+            if record == "HELIX " and line[19] == chain:
+                rng = (int(line[21:25]), int(line[33:37]), "H")
+            elif record == "SHEET " and line[21] == chain:
+                rng = (int(line[22:26]), int(line[33:37]), "S")
+        except (ValueError, IndexError):
+            rng = None
+        if rng and rng not in seen_el:
+            seen_el.add(rng)
+            elements.append(rng)
+
+        if (record == "ATOM  " and len(line) > 26
+                and line[21] == chain and line[16] in (" ", "A")):
+            try:
+                num = int(line[22:26])
+            except ValueError:
+                continue
+            if num not in seen_res:
+                seen_res.add(num)
+                residues.append((num, line[17:20].strip()))
+        elif record == "ENDMDL":
+            break
+
+    if not elements or not residues:
+        return None
+
+    ss_of = {}
+    for start, end, kind in sorted(elements):
+        for n in range(start, end + 1):
+            ss_of.setdefault(n, (kind, start))
+
+    names = {"H": "Helix", "S": "Strand", "L": "Loop"}
+    counters = {"H": 0, "S": 0, "L": 0}
+    rows = []
+    prev_key = None
+    pos = 0
+
+    for num, resname in residues:
+        kind, start = ss_of.get(num, ("L", None))
+        key = (kind, start)
+        if key != prev_key:
+            counters[kind] += 1
+            pos = 0
+            prev_key = key
+        pos += 1
+        rows.append({
+            "residue_number": num,
+            "residue_name": resname,
+            "residue_label": f"{kind}{counters[kind]}.{pos}",
+            "domain": names[kind]
+        })
+
+    return pd.DataFrame(rows).to_csv(index=False).encode("utf-8")
+
 
 st.set_page_config(
     page_title="EvoProTrace",
@@ -380,6 +446,11 @@ generated_downloads = []
 
 def get_labels(key, title, chain):
     with st.expander(title):
+        auto_ss = st.checkbox(
+            "Make labels from helices and strands in the PDB file "
+            "(no CSV needed)",
+            key=key + "_auto"
+        )
         label_up = st.file_uploader(
             "Label table (CSV with residue_number, residue_name, "
             "residue_label, domain)",
@@ -392,6 +463,46 @@ def get_labels(key, title, chain):
             type=["csv"],
             key=key + "_domains"
         )
+
+        if label_up is not None:
+            label_files[key] = (label_up.name, label_up.getvalue())
+
+        elif domain_up is not None:
+            pdb_bytes = files[0].getvalue() if files else None
+            handle, path = tempfile.mkstemp(suffix=".csv")
+            os.close(handle)
+            ok, message = make_label_table(
+                domain_up.getvalue(), pdb_bytes, chain, path
+            )
+            if ok:
+                with open(path, "rb") as f:
+                    data = f.read()
+                label_files[key] = ("labels.csv", data)
+                st.success(message)
+                generated_downloads.append((key, data))
+            else:
+                st.error(message)
+            os.remove(path)
+
+        elif auto_ss:
+            if not files or not chain:
+                st.warning("Upload a structure and choose a chain first.")
+            else:
+                data = make_ss_label_table(files[0].getvalue(), chain)
+                if data is None:
+                    st.warning(
+                        f"No HELIX/SHEET lines for chain {chain} in "
+                        f"{files[0].name}. This is common for AlphaFold "
+                        "or designed models. Use a domain table instead."
+                    )
+                else:
+                    label_files[key] = ("labels.csv", data)
+                    n = data.count(b"\n") - 1
+                    st.success(
+                        f"Made helix/strand labels for {n} residues "
+                        f"of chain {chain}."
+                    )
+                    generated_downloads.append((key, data))
 
         if label_up is not None:
             label_files[key] = (label_up.name, label_up.getvalue())
