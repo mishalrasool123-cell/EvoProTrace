@@ -97,7 +97,7 @@ def group_files(file_infos, threshold=0.5):
     return groups
 
     
-    def make_ss_label_table(pdb_bytes, chain):
+def make_ss_label_table(pdb_bytes, chain):
     """Build a label table from HELIX/SHEET records. Returns CSV bytes or None."""
     text = pdb_bytes.decode("utf-8", errors="replace")
     elements = []
@@ -503,28 +503,6 @@ def get_labels(key, title, chain):
                         f"of chain {chain}."
                     )
                     generated_downloads.append((key, data))
-
-        if label_up is not None:
-            label_files[key] = (label_up.name, label_up.getvalue())
-
-        elif domain_up is not None:
-            pdb_bytes = files[0].getvalue() if files else None
-            handle, path = tempfile.mkstemp(suffix=".csv")
-            os.close(handle)
-            ok, message = make_label_table(
-                domain_up.getvalue(), pdb_bytes, chain, path
-            )
-            if ok:
-                with open(path, "rb") as f:
-                    data = f.read()
-                label_files[key] = ("labels.csv", data)
-                st.success(message)
-                generated_downloads.append((key, data))
-            else:
-                st.error(message)
-            os.remove(path)
-
-
 get_labels("side1", f"Labels for {name1 or 'first protein'}", chain1)
 
 if mode == "pp":
