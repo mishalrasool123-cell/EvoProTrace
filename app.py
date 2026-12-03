@@ -21,6 +21,80 @@ from msa_tools import (
     residue_conservation,
     map_conservation_to_pdb
 )
+from difflib import SequenceMatcher
+
+THREE_TO_ONE = {
+    "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
+    "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
+    "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P",
+    "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
+    "MSE": "M"
+}
+
+
+def read_structure_info(pdb_bytes):
+    """Return {chain: {"name": ..., "seq": ...}} for one PDB file."""
+    text = pdb_bytes.decode("utf-8", errors="replace")
+    names = {}
+    current_name = ""
+    chains = {}
+
+    for line in text.splitlines():
+        record = line[:6]
+
+        if record == "COMPND":
+            body = line[10:].strip()
+            if body.startswith("MOLECULE:"):
+                current_name = body.split(":", 1)[1].strip().rstrip(";")
+            elif body.startswith("CHAIN:"):
+                for c in body.split(":", 1)[1].replace(";", "").split(","):
+                    names[c.strip()] = current_name
+
+        elif record == "ATOM  ":
+            if len(line) < 27 or line[16] not in (" ", "A"):
+                continue
+            chain = line[21].strip()
+            if not chain:
+                continue
+            key = (line[22:27], line[17:20])
+            info = chains.setdefault(chain, {"seq": [], "seen": set()})
+            if key not in info["seen"]:
+                info["seen"].add(key)
+                info["seq"].append(
+                    THREE_TO_ONE.get(line[17:20].strip(), "X")
+                )
+
+        elif record == "ENDMDL":
+            break
+
+    return {
+        c: {"name": names.get(c, ""), "seq": "".join(v["seq"])}
+        for c, v in chains.items()
+    }
+
+
+def similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def group_files(file_infos, threshold=0.5):
+    """Put files with the same chains and similar sequences together."""
+    groups = []
+    for fname, info in file_infos.items():
+        chain_ids = sorted(info)
+        full_seq = "".join(info[c]["seq"] for c in chain_ids)
+        for g in groups:
+            if (g["chains"] == chain_ids
+                    and similarity(full_seq, g["seq"]) >= threshold):
+                g["files"].append(fname)
+                break
+        else:
+            groups.append(
+                {"chains": chain_ids, "seq": full_seq, "files": [fname]}
+            )
+    return groups
 
 
 st.set_page_config(
@@ -67,9 +141,60 @@ files = st.file_uploader(
 )
 
 n_files = len(files) if files else 0
+file_infos = {}
+group_chains = []
+pick = 0
 
 if n_files:
     st.caption(f"{n_files} structure(s) uploaded.")
+
+    file_infos = {f.name: read_structure_info(f.getvalue()) for f in files}
+
+    rows = []
+    for fname, info in file_infos.items():
+        for c, d in info.items():
+            rows.append({
+                "File": fname,
+                "Chain": c,
+                "Detected name": d["name"] or "(not in file)",
+                "Residues": len(d["seq"])
+            })
+    st.dataframe(pd.DataFrame(rows), use_container_width=True,
+                 hide_index=True)
+
+    groups = group_files(file_infos)
+
+    if len(groups) > 1:
+        st.warning(
+            f"Your files form {len(groups)} different groups (different "
+            "chains or unrelated sequences). The interaction map combines "
+            "results across files, so only related structures should be "
+            "analyzed together. Choose one group."
+        )
+        labels = [
+            f"Group {i + 1}: chains {', '.join(g['chains'])} "
+            f"({len(g['files'])} file(s))"
+            for i, g in enumerate(groups)
+        ]
+        pick = st.selectbox(
+            "Structures to analyze",
+            range(len(groups)),
+            format_func=lambda i: labels[i]
+        )
+        keep = set(groups[pick]["files"])
+        files = [f for f in files if f.name in keep]
+        n_files = len(files)
+        st.caption("In this group: " + ", ".join(sorted(keep)))
+
+    group_chains = sorted(file_infos[files[0].name])
+
+
+def chain_name(c):
+    for f in files or []:
+        n = file_infos.get(f.name, {}).get(c, {}).get("name")
+        if n:
+            return n
+    return f"Chain {c}"
 
 # --------------------------------------------------
 # 2. CHOOSE THE ANALYSIS
@@ -94,19 +219,50 @@ min_sep = 3
 col1, col2 = st.columns(2)
 
 with col1:
-    chain1 = st.text_input(
-        "First chain ID" if mode == "pp" else "Protein chain ID",
-        "A"
-    ).strip()
-    name1 = st.text_input(
-        "First protein name" if mode == "pp" else "Protein name",
-        "Nanobody" if mode == "pp" else "Protein"
-    )
+    if group_chains:
+        chain1 = st.selectbox(
+            "First chain" if mode == "pp" else "Protein chain",
+            group_chains,
+            format_func=lambda c: f"{c} – {chain_name(c)}",
+            key=f"chain1_{pick}"
+        )
+        name1 = st.text_input(
+            "First protein name" if mode == "pp" else "Protein name",
+            chain_name(chain1),
+            key=f"name1_{pick}_{chain1}"
+        )
+    else:
+        chain1 = st.text_input(
+            "First chain ID" if mode == "pp" else "Protein chain ID", "A"
+        ).strip()
+        name1 = st.text_input(
+            "First protein name" if mode == "pp" else "Protein name",
+            "Nanobody" if mode == "pp" else "Protein"
+        )
 
 with col2:
     if mode == "pp":
-        chain2 = st.text_input("Second chain ID", "B").strip()
-        name2 = st.text_input("Second protein name", "Target")
+        others = [c for c in group_chains if c != chain1]
+        if others:
+            chain2 = st.selectbox(
+                "Second chain",
+                others,
+                format_func=lambda c: f"{c} – {chain_name(c)}",
+                key=f"chain2_{pick}_{chain1}"
+            )
+            name2 = st.text_input(
+                "Second protein name",
+                chain_name(chain2),
+                key=f"name2_{pick}_{chain2}"
+            )
+        elif group_chains:
+            st.warning(
+                "These structures have only one chain. Protein vs protein "
+                "needs two chains, so choose another analysis."
+            )
+        else:
+            chain2 = st.text_input("Second chain ID", "B").strip()
+            name2 = st.text_input("Second protein name", "Target")
 
     elif mode == "ligand":
         found = find_ligands(
