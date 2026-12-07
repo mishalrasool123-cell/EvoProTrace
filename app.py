@@ -229,6 +229,16 @@ def domain_table_from_labels(label_csv_bytes):
     return out.to_csv(index=False).encode("utf-8")
 
 
+def chain_sequences(file_list, infos, chain):
+    """{name: sequence} for one chain from every uploaded PDB file."""
+    out = {}
+    for f in file_list:
+        seq = infos.get(f.name, {}).get(chain, {}).get("seq")
+        if seq:
+            out[f.name.rsplit(".", 1)[0] + "_" + chain] = seq
+    return out
+
+
 st.set_page_config(
     page_title="EvoProTrace",
     page_icon="🧬",
@@ -748,7 +758,61 @@ if result is not None:
         )
 
 
+st.divider()
+st.header("Automatic sequence alignment from the PDB files")
 
+if files and len(files) >= 2:
+    jobs = [("First chain", chain1)]
+    if mode == "pp" and chain2:
+        jobs.append(("Second chain", chain2))
+
+    if st.button("Align sequences from the PDB files"):
+        for label, ch in jobs:
+            seqs = chain_sequences(files, file_infos, ch)
+            if len(seqs) < 2:
+                st.warning(f"{label} (chain {ch}): fewer than 2 sequences found.")
+                continue
+            try:
+                aligned_auto, method_auto = align_sequences(seqs)
+                st.session_state["auto_msa_" + label] = (
+                    aligned_auto, method_auto, ch
+                )
+            except Exception as error:
+                st.error(f"{label}: alignment failed: {error}")
+
+    for label, ch in jobs:
+        item = st.session_state.get("auto_msa_" + label)
+        if not item or item[2] != ch:
+            continue
+        aligned_auto, method_auto, _ = item
+        ncols = len(next(iter(aligned_auto.values())))
+        st.subheader(f"{label} (chain {ch})")
+        st.success(
+            f"Aligned {len(aligned_auto)} sequences, {ncols} columns "
+            f"({method_auto})."
+        )
+        st.code(
+            "\n".join(
+                f"seq{i:<3} {s}"
+                for i, s in enumerate(aligned_auto.values(), 1)
+            ),
+            language=None
+        )
+        for i, n in enumerate(aligned_auto, 1):
+            st.caption(f"seq{i} = {n}")
+        st.download_button(
+            f"Download {label.lower()} alignment (FASTA)",
+            data=to_fasta(aligned_auto),
+            file_name=f"alignment_{label.lower().replace(' ', '_')}.fasta",
+            mime="text/plain",
+            key="dl_auto_" + label
+        )
+        st.bar_chart(
+            pd.DataFrame(conservation_scores(aligned_auto))
+            .set_index("column")["conservation"]
+        )
+elif files:
+    st.info("Upload at least two related PDB files to align their sequences.")
 # --------------------------------------------------
 # 5. CONSERVATION ANALYSIS
 # --------------------------------------------------
