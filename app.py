@@ -184,6 +184,24 @@ def show_centered(df, height=400):
     st.markdown(html, unsafe_allow_html=True)
 
 
+EXAMPLE_DOMAINS = (
+    "Sub_Domain,Domain,Start_Resid,End_Resid\n"
+    "H1,N-terminal,1,25\n"
+    "S1,N-terminal,26,40\n"
+    "H2,Core,41,90\n"
+    "S2,Core,91,110\n"
+)
+
+EXAMPLE_LABELS = (
+    "residue_number,residue_name,residue_label,domain\n"
+    "1,ALA,H1.1,N-terminal\n"
+    "2,GLN,H1.2,N-terminal\n"
+    "3,VAL,H1.3,N-terminal\n"
+    "4,ILE,H1.4,N-terminal\n"
+    "5,LYS,H1.5,N-terminal\n"
+)
+
+
 st.set_page_config(
     page_title="EvoProTrace",
     page_icon="🧬",
@@ -459,6 +477,27 @@ with col2:
     )
 
 st.subheader("4. Residue labels and domains (optional)")
+ex1, ex2 = st.columns(2)
+with ex1:
+    st.download_button(
+        "Download example domain table (CSV)",
+        data=EXAMPLE_DOMAINS,
+        file_name="example_domain_table.csv",
+        mime="text/csv",
+        key="ex_domains"
+    )
+with ex2:
+    st.download_button(
+        "Download example label table (CSV)",
+        data=EXAMPLE_LABELS,
+        file_name="example_label_table.csv",
+        mime="text/csv",
+        key="ex_labels"
+    )
+st.caption(
+    "Residue numbers must match the numbering in your PDB file. "
+    "Ranges in the domain table must not overlap."
+)
 
 label_files = {}
 generated_downloads = []
