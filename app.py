@@ -78,7 +78,9 @@ def similarity(a, b):
     if not a or not b:
         return 0.0
     return SequenceMatcher(None, a, b, autojunk=False).ratio()
-    def calculate_sequence_identity(seq1, seq2):
+
+
+def calculate_sequence_identity(seq1, seq2):
     """Calculate amino-acid identity from a global pairwise alignment."""
     if not seq1 or not seq2:
         return 0.0
@@ -90,7 +92,6 @@ def similarity(a, b):
 
     for aa1, aa2 in zip(aligned1, aligned2):
 
-        # Ignore positions containing unknown amino acids.
         if aa1 == "X" or aa2 == "X":
             continue
 
