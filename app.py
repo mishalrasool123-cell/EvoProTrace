@@ -632,7 +632,7 @@ if result is not None:
             )
 
         for filename in [
-            "interaction_pairs.csv",
+            "all_interaction_pairs.csv",
             "interaction_summary.csv"
         ]:
             if filename in result["tables"]:
