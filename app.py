@@ -215,6 +215,19 @@ def make_fasta_zip(infos):
             z.writestr(stem + ".fasta", text)
     return buf.getvalue()
 
+def domain_table_from_labels(label_csv_bytes):
+    """Turn a label table into a domain table (one row per block)."""
+    df = pd.read_csv(BytesIO(label_csv_bytes))
+    df["sub"] = df["residue_label"].astype(str).str.split(".").str[0]
+    run = (df["sub"] != df["sub"].shift()).cumsum()
+    out = df.groupby(run, sort=False).agg(
+        Sub_Domain=("sub", "first"),
+        Domain=("domain", "first"),
+        Start_Resid=("residue_number", "min"),
+        End_Resid=("residue_number", "max")
+    )
+    return out.to_csv(index=False).encode("utf-8")
+
 
 st.set_page_config(
     page_title="EvoProTrace",
@@ -546,7 +559,33 @@ def get_labels(key, title, chain):
             type=["csv"],
             key=key + "_domains"
         )
+        auto_data = None
+        if files and chain:
+            auto_data = make_ss_label_table(files[0].getvalue(), chain)
 
+        if auto_data is not None:
+            d1, d2 = st.columns(2)
+            with d1:
+                st.download_button(
+                    "Download label table made from the PDB (CSV)",
+                    data=auto_data,
+                    file_name=f"labels_{key}.csv",
+                    mime="text/csv",
+                    key=key + "_dl_auto_labels"
+                )
+            with d2:
+                st.download_button(
+                    "Download domain table made from the PDB (CSV)",
+                    data=domain_table_from_labels(auto_data),
+                    file_name=f"domain_table_{key}.csv",
+                    mime="text/csv",
+                    key=key + "_dl_auto_domains"
+                )
+        elif files and chain:
+            st.caption(
+                "This PDB has no HELIX/SHEET lines for this chain, so "
+                "tables can't be made from it."
+            )
         if label_up is not None:
             label_files[key] = (label_up.name, label_up.getvalue())
 
@@ -568,24 +607,21 @@ def get_labels(key, title, chain):
             os.remove(path)
 
         elif auto_ss:
-            if not files or not chain:
-                st.warning("Upload a structure and choose a chain first.")
+            if auto_data is None:
+                st.warning(
+                    f"No HELIX/SHEET lines for chain {chain} in "
+                    f"{files[0].name if files else 'the file'}. This is "
+                    "common for AlphaFold or designed models. Use a "
+                    "domain table instead."
+                )
             else:
-                data = make_ss_label_table(files[0].getvalue(), chain)
-                if data is None:
-                    st.warning(
-                        f"No HELIX/SHEET lines for chain {chain} in "
-                        f"{files[0].name}. This is common for AlphaFold "
-                        "or designed models. Use a domain table instead."
-                    )
-                else:
-                    label_files[key] = ("labels.csv", data)
-                    n = data.count(b"\n") - 1
-                    st.success(
-                        f"Made helix/strand labels for {n} residues "
-                        f"of chain {chain}."
-                    )
-                    generated_downloads.append((key, data))
+                label_files[key] = ("labels.csv", auto_data)
+                n = auto_data.count(b"\n") - 1
+                st.success(
+                    f"Using helix/strand labels for {n} residues "
+                    f"of chain {chain} on the map."
+                )
+                
 get_labels("side1", f"Labels for {name1 or 'first protein'}", chain1)
 
 if mode == "pp":
