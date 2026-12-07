@@ -161,20 +161,27 @@ def make_ss_label_table(pdb_bytes, chain):
         })
 
     return pd.DataFrame(rows).to_csv(index=False).encode("utf-8")
+
+
 def show_centered(df, height=400):
-    """Show a table with all values centered."""
+    """Show a table with every header and value centered."""
+    cell = "text-align:center;padding:4px 10px;border:1px solid #ddd;"
+    head = "".join(
+        f'<th style="{cell}background:#f3f3f3">{c}</th>'
+        for c in df.columns
+    )
+    body = ""
+    for row in df.itertuples(index=False):
+        body += "<tr>" + "".join(
+            f'<td style="{cell}">{v}</td>' for v in row
+        ) + "</tr>"
     html = (
-        df.style.hide(axis="index")
-        .set_properties(**{"text-align": "center"})
-        .set_table_styles(
-            [{"selector": "th", "props": [("text-align", "center")]}]
-        )
-        .to_html()
+        f'<div style="max-height:{height}px;overflow:auto">'
+        f'<table style="border-collapse:collapse;width:100%">'
+        f"<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+        f"</div>"
     )
-    st.markdown(
-        f'<div style="max-height:{height}px;overflow:auto">{html}</div>',
-        unsafe_allow_html=True
-    )
+    st.markdown(html, unsafe_allow_html=True)
 
 
 st.set_page_config(
