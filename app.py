@@ -800,37 +800,7 @@ if files and len(files) >= 2:
                 )
             except Exception as error:
                 st.error(f"{label}: alignment failed: {error}")
-                color_choice = "First chain"
-    pdb_conservation2 = {}
-
-    if mode == "pp" and chain2:
-        color_choice = st.selectbox(
-            "Show conservation colors on",
-            ["First chain", "Second chain", "Both chains"]
-        )
-        if color_choice != "First chain":
-            item2 = st.session_state.get("auto_msa_Second chain")
-            seq_name2 = (
-                selected_file.name.rsplit(".", 1)[0] + "_" + chain2
-            )
-            if item2 and item2[2] == chain2 and seq_name2 in item2[0]:
-                try:
-                    seqs2 = chain_sequences(files, file_infos, chain2)
-                    sc2 = residue_conservation(
-                        item2[0], conservation_scores(item2[0]), seq_name2
-                    )
-                    pdb_conservation2 = map_conservation_to_pdb(
-                        seqs2[seq_name2], sc2,
-                        chain_residues(pdb_text, chain2)
-                    )
-                except Exception as error:
-                    st.warning(f"Second chain mapping failed: {error}")
-            else:
-                st.info(
-                    "Click 'Align sequences from the PDB files' first "
-                    "to color the second chain."
-                )
-    
+                
     for label, ch in jobs:
         item = st.session_state.get("auto_msa_" + label)
         if not item or item[2] != ch:
@@ -860,7 +830,10 @@ if files and len(files) >= 2:
         )
         score_auto = pd.DataFrame(conservation_scores(aligned_auto))
         st.markdown("**Conservation per alignment column**")
-        st.bar_chart(score_auto.set_index("column")["conservation"])
+        st.bar_chart(
+            score_auto.set_index("column")[["conservation"]],
+            color="#2E8B57"
+        )
         show_centered(score_auto, height=400)
         st.download_button(
             f"Download {label.lower()} conservation scores (CSV)",
@@ -984,7 +957,8 @@ if "msa" in st.session_state:
     st.subheader("Conservation per alignment column")
 
     st.bar_chart(
-        score_table.set_index("column")["conservation"]
+        score_table.set_index("column")[["conservation"]],
+        color="#2E8B57"
     )
 
     show_centered(score_table, height=400)
@@ -1163,6 +1137,37 @@ if files:
 
         except Exception as error:
             st.warning(f"Conservation mapping failed: {error}")
+
+        color_choice = "First chain"
+    pdb_conservation2 = {}
+
+    if mode == "pp" and chain2:
+        color_choice = st.selectbox(
+            "Show conservation colors on",
+            ["First chain", "Second chain", "Both chains"]
+        )
+        if color_choice != "First chain":
+            item2 = st.session_state.get("auto_msa_Second chain")
+            seq_name2 = (
+                selected_file.name.rsplit(".", 1)[0] + "_" + chain2
+            )
+            if item2 and item2[2] == chain2 and seq_name2 in item2[0]:
+                try:
+                    seqs2 = chain_sequences(files, file_infos, chain2)
+                    sc2 = residue_conservation(
+                        item2[0], conservation_scores(item2[0]), seq_name2
+                    )
+                    pdb_conservation2 = map_conservation_to_pdb(
+                        seqs2[seq_name2], sc2,
+                        chain_residues(pdb_text, chain2)
+                    )
+                except Exception as error:
+                    st.warning(f"Second chain mapping failed: {error}")
+            else:
+                st.info(
+                    "Click 'Align sequences from the PDB files' first "
+                    "to color the second chain."
+                )
 
     # ----------------------------------------------
     # Create 3D viewer
