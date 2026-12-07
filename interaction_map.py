@@ -683,7 +683,7 @@ def main():
     if intra:                        # both axes are the same chain
         lab2, dom2 = lab1, dom1
 
-    pairs.to_csv(os.path.join(out, "interaction_pairs.csv"), index=False)
+    pairs.to_csv(os.path.join(out, "all_interaction_pairs.csv"), index=False)
     summ.to_csv(os.path.join(out, "interaction_summary.csv"), index=False)
     plot = summ
     if intra:                        # symmetric square for drawing
