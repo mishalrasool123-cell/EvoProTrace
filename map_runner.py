@@ -79,7 +79,7 @@ def run_map(structures, mode, side1, side2, thresholds, min_complexes,
     Returns a dict with ok, error, log, png, svg, tables, zip."""
     label_files = label_files or {}
     out = {"ok": False, "error": "", "log": "", "png": None, "svg": None,
-           "tables": {}, "zip": None}
+           "png_simple": None, "tables": {}, "zip": None}
     with tempfile.TemporaryDirectory() as temp:
         sdir = os.path.join(temp, "structures")
         os.makedirs(sdir)
@@ -150,6 +150,8 @@ def run_map(structures, mode, side1, side2, thresholds, min_complexes,
                 data = f.read()
             if fname == "interaction_map.png":
                 out["png"] = data
+            elif fname == "interaction_map_simple.png":
+                out["png_simple"] = data
             elif fname == "interaction_map.svg":
                 out["svg"] = data
             elif fname.endswith(".csv"):
