@@ -814,9 +814,16 @@ if files and len(files) >= 2:
             mime="text/plain",
             key="dl_auto_" + label
         )
-        st.bar_chart(
-            pd.DataFrame(conservation_scores(aligned_auto))
-            .set_index("column")["conservation"]
+        score_auto = pd.DataFrame(conservation_scores(aligned_auto))
+        st.markdown("**Conservation per alignment column**")
+        st.bar_chart(score_auto.set_index("column")["conservation"])
+        show_centered(score_auto, height=400)
+        st.download_button(
+            f"Download {label.lower()} conservation scores (CSV)",
+            data=score_auto.to_csv(index=False),
+            file_name=f"conservation_{label.lower().replace(' ', '_')}.csv",
+            mime="text/csv",
+            key="dl_auto_scores_" + label
         )
 elif files:
     st.info("Upload at least two related PDB files to align their sequences.")
@@ -969,28 +976,52 @@ if files:
     pdb_conservation = {}
     sequence_scores = None
     conservation_sequence_name = None
+    cons_aligned = None
+    cons_seqs = None
 
-    # Select FASTA sequence for PDB mapping
+    sources = {}
+    auto_item = st.session_state.get("auto_msa_First chain")
+    if auto_item and auto_item[2] == chain1:
+        sources["Automatic alignment from the PDB files"] = (
+            auto_item[0], chain_sequences(files, file_infos, chain1)
+        )
     if (
         "msa" in st.session_state
         and "msa_sequences" in st.session_state
     ):
-
-        msa_names = list(st.session_state["msa"].keys())
-
-        conservation_sequence_name = st.selectbox(
-            "Select the FASTA sequence matching the first PDB chain",
-            msa_names
+        sources["Uploaded FASTA alignment"] = (
+            st.session_state["msa"], st.session_state["msa_sequences"]
         )
 
-        aligned = st.session_state["msa"]
-        scores = conservation_scores(aligned)
-
-        sequence_scores = residue_conservation(
-            aligned,
-            scores,
-            conservation_sequence_name
+    if sources:
+        source_name = st.selectbox(
+            "Conservation source", list(sources.keys())
         )
+        cons_aligned, cons_seqs = sources[source_name]
+
+        if source_name.startswith("Automatic"):
+            conservation_sequence_name = (
+                selected_file.name.rsplit(".", 1)[0] + "_" + chain1
+            )
+            if conservation_sequence_name not in cons_aligned:
+                st.warning(
+                    "The selected PDB file is not in the automatic "
+                    "alignment. Click the align button again."
+                )
+                conservation_sequence_name = None
+        else:
+            conservation_sequence_name = st.selectbox(
+                "Select the FASTA sequence matching the first PDB chain",
+                list(cons_aligned.keys())
+            )
+
+        if conservation_sequence_name:
+            scores = conservation_scores(cons_aligned)
+            sequence_scores = residue_conservation(
+                cons_aligned,
+                scores,
+                conservation_sequence_name
+            )
 
     cutoff = st.slider(
         "Interaction contact cutoff (Å)",
@@ -1076,9 +1107,7 @@ if files:
 
         try:
             pdb_conservation = map_conservation_to_pdb(
-                st.session_state["msa_sequences"][
-                    conservation_sequence_name
-                ],
+                cons_seqs[conservation_sequence_name],
                 sequence_scores,
                 pdb_residues
             )
