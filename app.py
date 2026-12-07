@@ -246,8 +246,7 @@ if n_files:
                 "Detected name": d["name"] or "(not in file)",
                 "Residues": len(d["seq"])
             })
-    st.dataframe(pd.DataFrame(rows), use_container_width=True,
-                 hide_index=True)
+    show_centered(pd.DataFrame(rows), height=300)
 
     groups = group_files(file_infos)
 
@@ -767,7 +766,7 @@ if "msa" in st.session_state:
         score_table.set_index("column")["conservation"]
     )
 
-    st.dataframe(score_table)
+    show_centered(score_table, height=400)
 
     st.download_button(
         "Download conservation scores (CSV)",
@@ -1098,9 +1097,9 @@ if files:
 
         if conserved_interacting:
 
-            st.dataframe(
+            show_centered(
                 pd.DataFrame(conserved_interacting),
-                use_container_width=True
+                height=300
             )
 
         else:
