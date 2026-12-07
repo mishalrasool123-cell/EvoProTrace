@@ -1204,8 +1204,8 @@ if files:
         except Exception as error:
             st.warning(f"Conservation mapping failed: {error}")
 
-        color_choice = "First chain"
-        pdb_conservation2 = {}
+    color_choice = "First chain"
+    pdb_conservation2 = {}
 
     if mode == "pp" and chain2:
         color_choice = st.selectbox(
