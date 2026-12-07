@@ -202,6 +202,20 @@ EXAMPLE_LABELS = (
 )
 
 
+def make_fasta_zip(infos):
+    """One FASTA file per PDB file, with all its chains. Returns ZIP bytes."""
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for fname, info in infos.items():
+            stem = fname.rsplit(".", 1)[0]
+            text = ""
+            for c, d in info.items():
+                title = d["name"] or f"Chain {c}"
+                text += f">{stem}_{c} | {title}\n{d['seq']}\n"
+            z.writestr(stem + ".fasta", text)
+    return buf.getvalue()
+
+
 st.set_page_config(
     page_title="EvoProTrace",
     page_icon="🧬",
@@ -299,6 +313,16 @@ def chain_name(c):
         if n:
             return n
     return f"Chain {c}"
+
+
+if files:
+    st.download_button(
+        "Download FASTA files made from these PDB files (ZIP)",
+        data=make_fasta_zip({f.name: file_infos[f.name] for f in files}),
+        file_name="fasta_from_pdb.zip",
+        mime="application/zip",
+        key="dl_fasta_zip"
+    )
 
 # --------------------------------------------------
 # 2. CHOOSE THE ANALYSIS
