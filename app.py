@@ -784,6 +784,13 @@ if result is not None:
         if result["png"]:
             st.subheader("Interaction map")
             st.image(result["png"], use_container_width=True)
+            if result.get("png_simple"):
+                st.subheader("Simplified interaction map")
+                st.caption(
+                    "One number per residue pair: in how many complexes "
+                    "any of the four interaction types was found."
+                )
+                st.image(result["png_simple"], use_container_width=True)
         st.warning(
                 "No map was generated. Check the chain IDs and the "
                 "interaction settings."
