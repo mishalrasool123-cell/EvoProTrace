@@ -626,7 +626,70 @@ def draw(summ, names1, names2, lab1, dom1, lab2, dom2, cfg,
     plt.close(fig)
     return True
 
+def draw_simple(summ, names1, names2, lab1, lab2, cfg, n_struct,
+                out_png, out_svg):
+    """One number per residue pair: in how many complexes any of the
+    four interaction types was found."""
+    keep = summ[summ["n_any"] >= cfg.get("min_complexes", 1)]
+    if keep.empty:
+        return False
+    rows = sorted(keep["side1_number"].unique())
+    cols = sorted(keep["side2_number"].unique())
+    ri = {n: i for i, n in enumerate(rows)}
+    ci = {n: i for i, n in enumerate(cols)}
+    grid = np.full((len(rows), len(cols)), np.nan)
+    for r in keep.itertuples(index=False):
+        grid[ri[r.side1_number], ci[r.side2_number]] = r.n_any
 
+    def tick(n, names, lab):
+        text = one_letter(common(names, n)) + str(n)
+        return text + (" | " + lab[n] if lab.get(n) else "")
+
+    is_lig = bool(cfg["side2"].get("ligand"))
+    ytick = [tick(n, names1, lab1) for n in rows]
+    xtick = [common(names2, n) if is_lig else tick(n, names2, lab2)
+             for n in cols]
+    big = max(len(rows), len(cols))
+    cell = min(0.55, max(0.12, 24.0 / max(big, 1)))
+    tick_size = 8 if big <= 40 else max(3.0, 8 * 40.0 / big)
+    fig, ax = plt.subplots(figsize=(max(6.0, cell * len(cols) + 4.5),
+                                    max(4.0, cell * len(rows) + 3.5)))
+    cmap = plt.get_cmap("YlOrRd").copy()
+    cmap.set_bad(EMPTY)
+    im = ax.imshow(np.ma.masked_invalid(grid), cmap=cmap, vmin=0,
+                   vmax=max(n_struct, 1), aspect="auto")
+    if cell >= 0.25:
+        for (r, c), v in np.ndenumerate(grid):
+            if not np.isnan(v):
+                ax.text(c, r, str(int(v)), ha="center", va="center",
+                        fontsize=7,
+                        color="white" if v / max(n_struct, 1) >= 0.6
+                        else "black")
+    ax.set_xticks(range(len(cols)))
+    ax.set_xticklabels(xtick, rotation=90, fontsize=tick_size)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels(ytick, fontsize=tick_size)
+    ax.set_xticks(np.arange(-0.5, len(cols), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(rows), 1), minor=True)
+    ax.grid(which="minor", color="white", lw=0.8)
+    ax.tick_params(which="both", length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    cb = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
+    cb.set_label("Complexes with any interaction")
+    if n_struct <= 10:
+        cb.set_ticks(range(0, n_struct + 1))
+    ax.set_xlabel(cfg["side2"].get("name", "Side 2")
+                  + (" atom" if is_lig else " residue"), fontsize=10)
+    ax.set_ylabel(cfg["side1"].get("name", "Side 1") + " residue",
+                  fontsize=10)
+    ax.set_title("Simplified map: complexes with any interaction "
+                 "(of %d)" % n_struct, fontsize=10)
+    fig.tight_layout()
+    fig.savefig(out_png, dpi=200 if big <= 60 else 120)
+    fig.savefig(out_svg)
+    plt.close(fig)
+    return True
 # ------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
@@ -693,6 +756,9 @@ def main():
     ok = draw(plot, names1, names2, lab1, dom1, lab2, dom2, cfg,
               len(used), os.path.join(out, "interaction_map.png"),
               os.path.join(out, "interaction_map.svg"))
+    draw_simple(plot, names1, names2, lab1, lab2, cfg, len(used),
+                os.path.join(out, "interaction_map_simple.png"),
+                os.path.join(out, "interaction_map_simple.svg"))
 
     # keep everything needed to repeat the run
     shutil.copy(cfg_path, os.path.join(out, "config_used.json"))
