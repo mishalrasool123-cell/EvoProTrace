@@ -161,6 +161,20 @@ def make_ss_label_table(pdb_bytes, chain):
         })
 
     return pd.DataFrame(rows).to_csv(index=False).encode("utf-8")
+def show_centered(df, height=400):
+    """Show a table with all values centered."""
+    html = (
+        df.style.hide(axis="index")
+        .set_properties(**{"text-align": "center"})
+        .set_table_styles(
+            [{"selector": "th", "props": [("text-align", "center")]}]
+        )
+        .to_html()
+    )
+    st.markdown(
+        f'<div style="max-height:{height}px;overflow:auto">{html}</div>',
+        unsafe_allow_html=True
+    )
 
 
 st.set_page_config(
@@ -617,7 +631,7 @@ if result is not None:
         ]:
             if filename in result["tables"]:
                 st.subheader(filename)
-                st.dataframe(
+                show_centered(
                     pd.read_csv(BytesIO(result["tables"][filename]))
                 )
 
