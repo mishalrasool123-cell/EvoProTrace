@@ -541,25 +541,12 @@ with col3:
     pistack = st.number_input("Pi-stacking (Å)", value=5.0)
     contact = st.number_input("Contact (Å)", value=4.0)
 
-col1, col2 = st.columns(2)
+min_complexes = 1
 
-with col1:
-    min_complexes = st.number_input(
-        "Minimum complexes",
-        min_value=1,
-        max_value=max(1, n_files),
-        value=max(1, n_files),
-        key=f"min_complexes_{n_files}",
-        help="A residue pair is drawn only if it is found in at least "
-             "this many structures. It follows the number of uploaded "
-             "files, and you can lower it."
-    )
-
-with col2:
-    require_contact = st.checkbox(
-        "Show a pair only if the residues also touch (contact cutoff)",
-        value=False
-    )
+require_contact = st.checkbox(
+    "Show a pair only if the residues also touch (contact cutoff)",
+    value=False
+)
 
 # --------------------------------------------------
 # 4. RESIDUE LABELS AND DOMAINS (OPTIONAL)
@@ -797,10 +784,9 @@ if result is not None:
         if result["png"]:
             st.subheader("Interaction map")
             st.image(result["png"], use_container_width=True)
-        else:
-            st.warning(
-                "No map was generated. Lower the 'Minimum complexes' "
-                "setting, or check the chain IDs."
+        st.warning(
+                "No map was generated. Check the chain IDs and the "
+                "interaction settings."
             )
 
         for filename in [
