@@ -773,30 +773,29 @@ if st.button("Generate interaction map", type="primary"):
 result = st.session_state.get("map_result")
 
 if result is not None:
-
     if not result["ok"]:
-        st.error("Analysis could not be completed.")
-        st.code(result["error"])
+        st.error("Analysis failed.")
+        st.code(result.get("log", ""))
 
     else:
         st.success("Analysis completed.")
 
         if result.get("png"):
-    st.subheader("Interaction map")
-    st.image(result["png"])
+            st.subheader("Interaction map")
+            st.image(result["png"])
 
-    if result.get("png_simple"):
-        st.subheader("Simplified interaction map")
-        st.image(result["png_simple"])
-    else:
-        st.warning(
-            "The simplified interaction map was not generated."
-        )
-else:
-    st.warning(
-        "No interaction map was generated. "
-        "Check the chain IDs and interaction settings."
-    )
+            if result.get("png_simple"):
+                st.subheader("Simplified interaction map")
+                st.image(result["png_simple"])
+            else:
+                st.warning(
+                    "The simplified interaction map was not generated."
+                )
+        else:
+            st.warning(
+                "No interaction map was generated. "
+                "Check the chain IDs and interaction settings."
+            )
 
         for filename in [
             "all_interaction_pairs.csv",
