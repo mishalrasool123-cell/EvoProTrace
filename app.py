@@ -80,20 +80,24 @@ def similarity(a, b):
 
 
 def group_files(file_infos, threshold=0.5):
-    """Put files with the same chains and similar sequences together."""
+    """Group files whose shared chains have similar sequences."""
     groups = []
     for fname, info in file_infos.items():
-        chain_ids = sorted(info)
-        full_seq = "".join(info[c]["seq"] for c in chain_ids)
+        placed = False
         for g in groups:
-            if (g["chains"] == chain_ids
-                    and similarity(full_seq, g["seq"]) >= threshold):
+            ref = file_infos[g["files"][0]]
+            shared = sorted(set(info) & set(ref))
+            if not shared:
+                continue
+            a = "".join(info[c]["seq"] for c in shared)
+            b = "".join(ref[c]["seq"] for c in shared)
+            if similarity(a, b) >= threshold:
                 g["files"].append(fname)
+                g["chains"] = sorted(set(g["chains"]) & set(info))
+                placed = True
                 break
-        else:
-            groups.append(
-                {"chains": chain_ids, "seq": full_seq, "files": [fname]}
-            )
+        if not placed:
+            groups.append({"chains": sorted(info), "files": [fname]})
     return groups
 
     
@@ -327,7 +331,10 @@ if n_files:
         n_files = len(files)
         st.caption("In this group: " + ", ".join(sorted(keep)))
 
-    group_chains = sorted(file_infos[files[0].name])
+    common = set(file_infos[files[0].name])
+    for f in files[1:]:
+        common &= set(file_infos[f.name])
+    group_chains = sorted(common)
 
 
 def chain_name(c):
