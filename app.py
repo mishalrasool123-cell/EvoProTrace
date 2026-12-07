@@ -241,7 +241,21 @@ def chain_sequences(file_list, infos, chain):
         if seq:
             out[f.name.rsplit(".", 1)[0] + "_" + chain] = seq
     return out
-
+    
+def chain_residues(pdb_text, chain):
+    """[(residue number, residue name)] for one chain of a PDB text."""
+    out, seen = [], set()
+    for line in pdb_text.splitlines():
+        if (line.startswith("ATOM  ") and line[21] == chain
+                and line[16] in (" ", "A")):
+            try:
+                key = (int(line[22:26]), line[17:20].strip())
+            except ValueError:
+                continue
+            if key not in seen:
+                seen.add(key)
+                out.append(key)
+    return out
 
 st.set_page_config(
     page_title="EvoProTrace",
@@ -786,7 +800,37 @@ if files and len(files) >= 2:
                 )
             except Exception as error:
                 st.error(f"{label}: alignment failed: {error}")
+                color_choice = "First chain"
+    pdb_conservation2 = {}
 
+    if mode == "pp" and chain2:
+        color_choice = st.selectbox(
+            "Show conservation colors on",
+            ["First chain", "Second chain", "Both chains"]
+        )
+        if color_choice != "First chain":
+            item2 = st.session_state.get("auto_msa_Second chain")
+            seq_name2 = (
+                selected_file.name.rsplit(".", 1)[0] + "_" + chain2
+            )
+            if item2 and item2[2] == chain2 and seq_name2 in item2[0]:
+                try:
+                    seqs2 = chain_sequences(files, file_infos, chain2)
+                    sc2 = residue_conservation(
+                        item2[0], conservation_scores(item2[0]), seq_name2
+                    )
+                    pdb_conservation2 = map_conservation_to_pdb(
+                        seqs2[seq_name2], sc2,
+                        chain_residues(pdb_text, chain2)
+                    )
+                except Exception as error:
+                    st.warning(f"Second chain mapping failed: {error}")
+            else:
+                st.info(
+                    "Click 'Align sequences from the PDB files' first "
+                    "to color the second chain."
+                )
+    
     for label, ch in jobs:
         item = st.session_state.get("auto_msa_" + label)
         if not item or item[2] != ch:
@@ -1128,43 +1172,47 @@ if files:
 
     viewer.addModel(pdb_text, "pdb")
 
+    show1 = color_choice in ("First chain", "Both chains")
+    show2 = color_choice in ("Second chain", "Both chains")
+
+    base1 = "blue"
+    base2 = "orange"
+    if pdb_conservation and not show2:
+        base2 = "lightgrey"
+    if pdb_conservation2 and not show1:
+        base1 = "lightgrey"
+
     viewer.setStyle(
         {"chain": chain1},
-        {"cartoon": {"color": "blue"}}
+        {"cartoon": {"color": base1}}
     )
 
     if mode == "pp":
         viewer.setStyle(
             {"chain": chain2},
-            {"cartoon": {"color": "orange"}}
+            {"cartoon": {"color": base2}}
         )
 
-    # ----------------------------------------------
-    # Color residues by conservation
-    # ----------------------------------------------
-
-    for residue_number, score in pdb_conservation.items():
-
+    def conservation_color(score):
         if score >= 0.8:
-            color = "green"
+            return "green"
+        if score >= 0.5:
+            return "yellow"
+        return "red"
 
-        elif score >= 0.5:
-            color = "yellow"
+    if show1:
+        for residue_number, score in pdb_conservation.items():
+            viewer.addStyle(
+                {"chain": chain1, "resi": residue_number},
+                {"cartoon": {"color": conservation_color(score)}}
+            )
 
-        else:
-            color = "red"
-
-        viewer.addStyle(
-            {
-                "chain": chain1,
-                "resi": residue_number
-            },
-            {
-                "cartoon": {
-                    "color": color
-                }
-            }
-        )
+    if show2:
+        for residue_number, score in pdb_conservation2.items():
+            viewer.addStyle(
+                {"chain": chain2, "resi": residue_number},
+                {"cartoon": {"color": conservation_color(score)}}
+            )
 
     # ----------------------------------------------
     # Calculate protein-protein contacts
