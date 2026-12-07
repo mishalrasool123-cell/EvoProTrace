@@ -103,12 +103,22 @@ def main():
         w = csv.writer(f)
         w.writerow(["residue_number", "residue_name", "residue_label",
                     "sub_domain", "domain"])
+        gap = 0
+        gap_pos = 0
+        prev_listed = True
         for n in sorted(residues):
             if n in where:
                 sub, dom, k = where[n]
                 w.writerow([n, residues[n], "%s.%d" % (sub, k), sub, dom])
+                prev_listed = True
             else:
-                w.writerow([n, residues[n], "", "", ""])
+                if prev_listed:
+                    gap += 1
+                    gap_pos = 0
+                    prev_listed = False
+                gap_pos += 1
+                w.writerow([n, residues[n], "G%d.%d" % (gap, gap_pos),
+                            "G%d" % gap, "Other"])
 
     missing = [n for n in where if n not in residues]
     print("Wrote %d residues to %s" % (len(residues), args.out))
