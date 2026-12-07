@@ -19,7 +19,8 @@ from msa_tools import (
     to_fasta,
     conservation_scores,
     residue_conservation,
-    map_conservation_to_pdb
+    map_conservation_to_pdb,
+    pairwise_align
 )
 from difflib import SequenceMatcher
 
@@ -77,6 +78,131 @@ def similarity(a, b):
     if not a or not b:
         return 0.0
     return SequenceMatcher(None, a, b, autojunk=False).ratio()
+    def calculate_sequence_identity(seq1, seq2):
+    """Calculate amino-acid identity from a global pairwise alignment."""
+    if not seq1 or not seq2:
+        return 0.0
+
+    aligned1, aligned2 = pairwise_align(seq1, seq2)
+
+    comparable = 0
+    identical = 0
+
+    for aa1, aa2 in zip(aligned1, aligned2):
+
+        # Ignore positions containing unknown amino acids.
+        if aa1 == "X" or aa2 == "X":
+            continue
+
+        comparable += 1
+
+        if aa1 == aa2 and aa1 != "-":
+            identical += 1
+
+    if comparable == 0:
+        return 0.0
+
+    return 100.0 * identical / comparable
+
+
+def build_protein_identity_report(file_infos):
+    """Compare every detected chain across all uploaded PDB files."""
+
+    proteins = []
+
+    for filename, chains in file_infos.items():
+        for chain_id, data in chains.items():
+            sequence = data.get("seq", "")
+
+            if sequence:
+                proteins.append({
+                    "file": filename,
+                    "chain": chain_id,
+                    "name": data.get("name") or "(not in file)",
+                    "sequence": sequence
+                })
+
+    # Compare every chain with every other chain.
+    parent = list(range(len(proteins)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra = find(a)
+        rb = find(b)
+
+        if ra != rb:
+            parent[rb] = ra
+
+    identities = {}
+
+    for i in range(len(proteins)):
+        for j in range(i + 1, len(proteins)):
+            identity = calculate_sequence_identity(
+                proteins[i]["sequence"],
+                proteins[j]["sequence"]
+            )
+
+            identities[(i, j)] = identity
+
+            # Group only exact sequence matches.
+            if (
+                proteins[i]["sequence"] == proteins[j]["sequence"]
+                and "X" not in proteins[i]["sequence"]
+            ):
+                union(i, j)
+
+    # Assign stable group labels.
+    roots = {}
+
+    for i in range(len(proteins)):
+        root = find(i)
+
+        if root not in roots:
+            roots[root] = f"P{len(roots) + 1}"
+
+        proteins[i]["group"] = roots[root]
+
+    rows = []
+
+    for i, protein in enumerate(proteins):
+        matches = []
+
+        for j, other in enumerate(proteins):
+            if i == j:
+                continue
+
+            key = (min(i, j), max(i, j))
+            identity = identities[key]
+
+            if identity >= 90.0:
+                matches.append(
+                    f"{other['file']} / Chain {other['chain']} "
+                    f"({identity:.1f}%)"
+                )
+
+        rows.append({
+            "File": protein["file"],
+            "Chain": protein["chain"],
+            "Detected name": protein["name"],
+            "Residues": len(protein["sequence"]),
+            "Protein group": protein["group"],
+            "Best sequence identity (%)": (
+                round(max(
+                    value for key, value in identities.items()
+                    if i in key
+                ), 1)
+                if any(i in key for key in identities)
+                else "—"
+            ),
+            "Matched structures": "; ".join(matches) if matches else "No close match"
+        })
+
+    return rows
 
 
 def group_files(file_infos, threshold=0.5):
@@ -351,16 +477,21 @@ if n_files:
 
     file_infos = {f.name: read_structure_info(f.getvalue()) for f in files}
 
-    rows = []
-    for fname, info in file_infos.items():
-        for c, d in info.items():
-            rows.append({
-                "File": fname,
-                "Chain": c,
-                "Detected name": d["name"] or "(not in file)",
-                "Residues": len(d["seq"])
-            })
-    show_centered(pd.DataFrame(rows), height=300)
+    identity_rows = build_protein_identity_report(file_infos)
+
+    if identity_rows:
+        st.caption(
+            "Protein groups are based on exact amino-acid sequence matches. "
+            "Best identity is calculated using pairwise alignment. "
+            "Matched structures lists chains with at least 90% identity."
+        )
+
+        show_centered(
+            pd.DataFrame(identity_rows),
+            height=400
+        )
+    else:
+        st.warning("No protein sequences could be extracted from the uploaded files.")
 
     groups = group_files(file_infos)
 
