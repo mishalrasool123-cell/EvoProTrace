@@ -256,7 +256,48 @@ def chain_residues(pdb_text, chain):
                 seen.add(key)
                 out.append(key)
     return out
+def column_interaction_counts(aligned, ref_name, residue_numbers, counts):
+    """Interaction count for every alignment column, by position."""
+    out, i = [], 0
+    for ch in aligned[ref_name]:
+        if ch == "-":
+            out.append(0)
+        else:
+            n = residue_numbers[i] if i < len(residue_numbers) else None
+            out.append(counts.get(n, 0))
+            i += 1
+    return out
 
+
+def conservation_bar_chart(score_df, counts=None):
+    """Green bars. Interacting columns go from blue (few) to red (many)."""
+    data = score_df["conservation"].reset_index(drop=True)
+    x = score_df["column"].reset_index(drop=True).values
+    if counts is None or max(counts) <= 0:
+        st.bar_chart(
+            pd.DataFrame({"Conservation": data.values}, index=x),
+            color="#2E8B57"
+        )
+        return
+    cnt = pd.Series(counts)
+    levels = pd.cut(
+        cnt, bins=np.linspace(0, cnt.max(), 5), labels=False
+    )
+    names = [
+        "Interacting: fewest (blue)",
+        "Interacting: few",
+        "Interacting: many",
+        "Interacting: most (red)",
+    ]
+    chart = pd.DataFrame(index=x)
+    chart["No interaction (green)"] = data.where(levels.isna(), 0).values
+    for k, name in enumerate(names):
+        chart[name] = data.where(levels == k, 0).values
+    st.bar_chart(
+        chart,
+        color=["#2E8B57", "#2B83BA", "#ABD9E9", "#FDAE61", "#D7191C"]
+    )
+    
 st.set_page_config(
     page_title="EvoProTrace",
     page_icon="🧬",
@@ -740,6 +781,7 @@ if st.button("Generate interaction map", type="primary"):
                 require_contact=require_contact,
                 label_files=label_files
             )
+        st.session_state["map_chains"] = (chain1, chain2)
 
 result = st.session_state.get("map_result")
 
@@ -830,10 +872,37 @@ if files and len(files) >= 2:
         )
         score_auto = pd.DataFrame(conservation_scores(aligned_auto))
         st.markdown("**Conservation per alignment column**")
-        st.bar_chart(
-            score_auto.set_index("column")[["conservation"]],
-            color="#2E8B57"
-        )
+
+        counts_list = None
+        res_map = st.session_state.get("map_result")
+        mc = st.session_state.get("map_chains")
+        side_idx = 0 if label == "First chain" else 1
+        if (res_map and res_map["ok"] and mc and mc[side_idx] == ch
+                and "interaction_summary.csv" in res_map["tables"]):
+            summ = pd.read_csv(
+                BytesIO(res_map["tables"]["interaction_summary.csv"])
+            )
+            col_name = "side1_number" if side_idx == 0 else "side2_number"
+            counts = summ.groupby(col_name)["n_any"].sum().to_dict()
+            ref_name = files[0].name.rsplit(".", 1)[0] + "_" + ch
+            nums = [
+                r for r, _ in chain_residues(
+                    files[0].getvalue().decode("utf-8", errors="replace"),
+                    ch
+                )
+            ]
+            if (ref_name in aligned_auto
+                    and len(nums) == len(aligned_auto[ref_name].replace("-", ""))):
+                counts_list = column_interaction_counts(
+                    aligned_auto, ref_name, nums, counts
+                )
+
+        if counts_list is None:
+            st.caption(
+                "Generate the interaction map first (same chains) to color "
+                "the interacting columns."
+            )
+        conservation_bar_chart(score_auto, counts_list)
         show_centered(score_auto, height=400)
         st.download_button(
             f"Download {label.lower()} conservation scores (CSV)",
@@ -956,10 +1025,7 @@ if "msa" in st.session_state:
 
     st.subheader("Conservation per alignment column")
 
-    st.bar_chart(
-        score_table.set_index("column")[["conservation"]],
-        color="#2E8B57"
-    )
+    conservation_bar_chart(score_table)
 
     show_centered(score_table, height=400)
 
@@ -1139,7 +1205,7 @@ if files:
             st.warning(f"Conservation mapping failed: {error}")
 
         color_choice = "First chain"
-    pdb_conservation2 = {}
+        pdb_conservation2 = {}
 
     if mode == "pp" and chain2:
         color_choice = st.selectbox(
