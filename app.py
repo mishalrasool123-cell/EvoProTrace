@@ -11,6 +11,7 @@ import numpy as np
 import py3Dmol
 import streamlit.components.v1 as components
 from scipy.spatial.distance import cdist
+from scipy.spatial import cKDTree
 
 from map_runner import (
     MODES, find_ligands, make_label_table, run_map, run_map_each
@@ -433,6 +434,43 @@ def conservation_bar_chart(score_df, counts=None):
 @st.cache_data(show_spinner="Comparing sequences...")
 def cached_identity_report(infos):
     return build_protein_identity_report(infos)
+
+
+def chain_coordinates(pdb_text):
+    """{chain: [[x, y, z], ...]} heavy atoms from the ATOM records."""
+    out = {}
+    for line in pdb_text.splitlines():
+        if line.startswith("ATOM  ") and line[16] in (" ", "A"):
+            if line[76:78].strip().upper() in ("H", "D"):
+                continue
+            chain = line[21].strip()
+            try:
+                xyz = [float(line[30:38]), float(line[38:46]),
+                       float(line[46:54])]
+            except ValueError:
+                continue
+            out.setdefault(chain, []).append(xyz)
+        elif line.startswith("ENDMDL"):
+            break
+    return out
+
+
+@st.cache_data(show_spinner=False)
+def suggest_pair(pdb_text, info, cutoff=4.0):
+    """The two chains with the most atoms within cutoff, skipping pairs
+    that have exactly the same sequence (copies of one protein)."""
+    coords = chain_coordinates(pdb_text)
+    chains = [c for c in sorted(info) if c in coords]
+    trees = {c: cKDTree(np.array(coords[c])) for c in chains}
+    best, best_n = None, 0
+    for i, a in enumerate(chains):
+        for b in chains[i + 1:]:
+            if info[a]["seq"] == info[b]["seq"]:
+                continue
+            n = trees[a].count_neighbors(trees[b], cutoff)
+            if n > best_n:
+                best, best_n = (a, b), n
+    return best
 
 
 st.set_page_config(
@@ -880,19 +918,37 @@ if not same_protein:
             def chain_label(c, info=info):
                 return f"{c} – {info[c]['name'] or 'Chain ' + c}"
 
+            sugg = suggest_pair(
+                f.getvalue().decode("utf-8", errors="replace"), info
+            )
+            if sugg:
+                st.caption(
+                    f"Suggested pair: {sugg[0]} and {sugg[1]} (most "
+                    "contacts between different proteins). You can "
+                    "change it."
+                )
+            idx1 = chains_f.index(sugg[0]) if sugg else 0
+
             ca, cb = st.columns(2)
             with ca:
                 f_ch1 = st.selectbox(
                     "First chain", chains_f,
+                    index=idx1,
                     format_func=chain_label,
-                    key=f"each1_{i}_{f.name}"
+                    key=f"each1s_{i}_{f.name}"
                 )
             with cb:
                 others_f = [c for c in chains_f if c != f_ch1]
+                idx2 = (
+                    others_f.index(sugg[1])
+                    if sugg and f_ch1 == sugg[0] and sugg[1] in others_f
+                    else 0
+                )
                 f_ch2 = st.selectbox(
                     "Second chain", others_f,
+                    index=idx2,
                     format_func=chain_label,
-                    key=f"each2_{i}_{f.name}_{f_ch1}"
+                    key=f"each2s_{i}_{f.name}_{f_ch1}"
                 )
             each_items.append({
                 "name": f.name,
