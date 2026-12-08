@@ -479,6 +479,63 @@ st.set_page_config(
     layout="wide"
 )
 
+
+st.markdown("""
+<style>
+.block-container {
+    padding-top: 2rem;
+    max-width: 1200px;
+}
+
+/* Section headings: soft banner-style bar with a teal edge */
+h3 {
+    background: linear-gradient(135deg, #F3EEFA 0%, #E6F4F5 100%);
+    color: #2D3748 !important;
+    border-left: 6px solid #008C95;
+    border-radius: 10px;
+    padding: 10px 16px !important;
+    margin-top: 1.6rem !important;
+}
+
+/* Big headings: same bar, purple edge */
+h2 {
+    background: linear-gradient(135deg, #E6F4F5 0%, #F3EEFA 100%);
+    color: #2D3748 !important;
+    border-left: 6px solid #5B3FA0;
+    border-radius: 10px;
+    padding: 12px 18px !important;
+    margin-top: 2rem !important;
+}
+
+/* Main buttons: teal */
+button[kind="primary"],
+button[data-testid="stBaseButton-primary"] {
+    background-color: #008C95 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    color: white !important;
+}
+button[kind="primary"]:hover,
+button[data-testid="stBaseButton-primary"]:hover {
+    background-color: #5B3FA0 !important;
+}
+
+/* Other buttons and download buttons: outlined */
+button[kind="secondary"],
+button[data-testid="stBaseButton-secondary"] {
+    border: 1px solid #008C95 !important;
+    border-radius: 10px !important;
+    color: #008C95 !important;
+}
+
+/* Expanders */
+[data-testid="stExpander"] {
+    border: 1px solid #D9E2EC !important;
+    border-radius: 12px !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 st.markdown("""
 <div style="background:linear-gradient(135deg,#F3EEFA 0%,#E6F4F5 100%);border:1px solid #D9E2EC;border-radius:16px;padding:22px 28px;display:flex;align-items:center;justify-content:center;gap:26px;flex-wrap:wrap;margin-bottom:8px;">
 <svg width="110" height="96" viewBox="0 0 110 96" xmlns="http://www.w3.org/2000/svg">
