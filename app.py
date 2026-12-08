@@ -475,7 +475,20 @@ files = st.file_uploader(
     type=["pdb"],
     accept_multiple_files=True
 )
+protein_mode = st.radio(
+    "Are the uploaded structures the same protein or different proteins?",
+    ["Same protein in all files", "Different proteins in each file"],
+    horizontal=True
+)
+same_protein = protein_mode.startswith("Same")
 
+if not same_protein:
+    st.warning(
+        "Residue numbers of different proteins can't be compared, so a "
+        "map combined across files is not meaningful. Separate maps per "
+        "file come in the next stage. Alignment and conservation are "
+        "switched off in this mode."
+    )
 n_files = len(files) if files else 0
 file_infos = {}
 group_chains = []
@@ -504,7 +517,7 @@ if n_files:
 
     groups = group_files(file_infos)
 
-    if len(groups) > 1:
+    if same_protein and len(groups) > 1:
         st.warning(
             f"Your files form {len(groups)} different groups (different "
             "chains or unrelated sequences). The interaction map combines "
@@ -958,7 +971,12 @@ if result is not None:
 st.divider()
 st.header("Automatic sequence alignment from the PDB files")
 
-if files and len(files) >= 2:
+if not same_protein:
+    st.info(
+        "Alignment is switched off because the files contain "
+        "different proteins."
+    )
+elif files and len(files) >= 2:
     jobs = [("First chain", chain1)]
     if mode == "pp" and chain2:
         jobs.append(("Second chain", chain2))
@@ -1199,7 +1217,7 @@ if files:
 
     sources = {}
     auto_item = st.session_state.get("auto_msa_First chain")
-    if auto_item and auto_item[2] == chain1:
+    if same_protein and auto_item and auto_item[2] == chain1:
         sources["Automatic alignment from the PDB files"] = (
             auto_item[0], chain_sequences(files, file_infos, chain1)
         )
