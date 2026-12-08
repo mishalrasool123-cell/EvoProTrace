@@ -523,10 +523,10 @@ protein_mode = st.radio(
 same_protein = protein_mode.startswith("Same")
 
 if not same_protein:
-    st.warning(
-        "Residue numbers of different proteins can't be compared, so a "
-        "map combined across files is not meaningful. Separate maps per "
-        "file come in the next stage. Alignment and conservation are "
+    st.info(
+        "Residue numbers of different proteins can't be compared, so "
+        "each file gets its own map. Choose the chains for each file "
+        "under 'Chains for each file'. Alignment and conservation are "
         "switched off in this mode."
     )
 n_files = len(files) if files else 0
@@ -907,6 +907,9 @@ if not same_protein:
         )
     elif files:
         each_items = []
+        use_ss_labels = st.checkbox(
+            "Use helix/strand labels from each PDB file", value=True
+        )
         for i, f in enumerate(files):
             info = file_infos.get(f.name, {})
             chains_f = sorted(info)
@@ -950,20 +953,34 @@ if not same_protein:
                     format_func=chain_label,
                     key=f"each2s_{i}_{f.name}_{f_ch1}"
                 )
+            lab1 = lab2 = None
+            if use_ss_labels:
+                lab1 = make_ss_label_table(f.getvalue(), f_ch1)
+                lab2 = make_ss_label_table(f.getvalue(), f_ch2)
+            label_files_f = {}
+            if lab1:
+                label_files_f["side1"] = ("labels.csv", lab1)
+            if lab2:
+                label_files_f["side2"] = ("labels.csv", lab2)
+
             each_items.append({
                 "name": f.name,
                 "data": f.getvalue(),
                 "side1": {
                     "chain": f_ch1,
                     "name": info[f_ch1]["name"] or f"Chain {f_ch1}",
-                    "use_labels": "residue_number"
+                    "use_labels": (
+                        "residue_label" if lab1 else "residue_number"
+                    )
                 },
                 "side2": {
                     "chain": f_ch2,
                     "name": info[f_ch2]["name"] or f"Chain {f_ch2}",
-                    "use_labels": "residue_number"
+                    "use_labels": (
+                        "residue_label" if lab2 else "residue_number"
+                    )
                 },
-                "label_files": None
+                "label_files": label_files_f or None
             })
 
         if each_items and st.button(
