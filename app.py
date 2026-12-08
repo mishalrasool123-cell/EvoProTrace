@@ -508,7 +508,7 @@ st.markdown("""
 # 1. UPLOAD PDB STRUCTURES
 # --------------------------------------------------
 
-st.subheader("1. Upload PDB structures")
+st.subheader("Upload PDB structures")
 
 files = st.file_uploader(
     "Upload one or more PDB files",
@@ -606,7 +606,7 @@ if files:
 # 2. CHOOSE THE ANALYSIS
 # --------------------------------------------------
 
-st.subheader("2. Choose the analysis")
+st.subheader("Choose the analysis")
 
 mode_label = st.radio(
     "What do you want to map?",
@@ -718,7 +718,7 @@ if mode == "ligand":
 # 3. INTERACTION SETTINGS
 # --------------------------------------------------
 
-st.subheader("3. Interaction settings")
+st.subheader("Interaction settings")
 
 col1, col2, col3 = st.columns(3)
 
@@ -765,7 +765,7 @@ with col2:
         value=True
     )
 
-st.subheader("4. Residue labels and domains (optional)")
+st.subheader("Residue labels and domains (optional)")
 ex1, ex2 = st.columns(2)
 with ex1:
     st.download_button(
@@ -1360,7 +1360,7 @@ if "msa" in st.session_state:
 # --------------------------------------------------
 
 st.divider()
-st.subheader("6. 3D Structure and Conservation Viewer")
+st.subheader("3D Structure and Conservation Viewer")
 
 if files:
 
