@@ -12,7 +12,9 @@ import py3Dmol
 import streamlit.components.v1 as components
 from scipy.spatial.distance import cdist
 
-from map_runner import MODES, find_ligands, make_label_table, run_map
+from map_runner import (
+    MODES, find_ligands, make_label_table, run_map, run_map_each
+)
 
 from msa_tools import (
     align_sequences,
@@ -857,12 +859,103 @@ for key, data in generated_downloads:
         mime="text/csv",
         key="dl_" + key
     )
+if not same_protein:
+    st.subheader("Chains for each file")
 
+    if mode != "pp":
+        st.info(
+            "Separate maps per file currently support protein vs protein "
+            "only. Choose that analysis in section 2."
+        )
+    elif files:
+        each_items = []
+        for i, f in enumerate(files):
+            info = file_infos.get(f.name, {})
+            chains_f = sorted(info)
+            st.markdown(f"**{f.name}**")
+            if len(chains_f) < 2:
+                st.warning("This file has fewer than two chains, so it is skipped.")
+                continue
+
+            def chain_label(c, info=info):
+                return f"{c} – {info[c]['name'] or 'Chain ' + c}"
+
+            ca, cb = st.columns(2)
+            with ca:
+                f_ch1 = st.selectbox(
+                    "First chain", chains_f,
+                    format_func=chain_label,
+                    key=f"each1_{i}_{f.name}"
+                )
+            with cb:
+                others_f = [c for c in chains_f if c != f_ch1]
+                f_ch2 = st.selectbox(
+                    "Second chain", others_f,
+                    format_func=chain_label,
+                    key=f"each2_{i}_{f.name}_{f_ch1}"
+                )
+            each_items.append({
+                "name": f.name,
+                "data": f.getvalue(),
+                "side1": {
+                    "chain": f_ch1,
+                    "name": info[f_ch1]["name"] or f"Chain {f_ch1}",
+                    "use_labels": "residue_number"
+                },
+                "side2": {
+                    "chain": f_ch2,
+                    "name": info[f_ch2]["name"] or f"Chain {f_ch2}",
+                    "use_labels": "residue_number"
+                },
+                "label_files": None
+            })
+
+        if each_items and st.button(
+            "Generate a map for each file", type="primary"
+        ):
+            with st.spinner("Analyzing each file. Please wait..."):
+                st.session_state["each_result"] = run_map_each(
+                    each_items,
+                    mode,
+                    {
+                        "contact": contact,
+                        "hbond": hbond,
+                        "salt_bridge": salt,
+                        "pi_cation": picat,
+                        "hydrophobic": hydro,
+                        "pi_stacking": pistack,
+                        "pi_stacking_angle": (
+                            pistack_angle if pistack_angle > 0 else None
+                        ),
+                        "pi_stacking_t_shaped": pistack_tshape
+                    },
+                    min_sep=min_sep,
+                    require_contact=require_contact
+                )
+
+        each = st.session_state.get("each_result")
+        if each:
+            for fname, res in each["results"]:
+                st.subheader(fname)
+                if not res["ok"]:
+                    st.error("Analysis failed for this file.")
+                    st.code(res["error"] or res.get("log", ""))
+                    continue
+                if res["png"]:
+                    st.image(res["png"])
+                if res["png_simple"]:
+                    st.image(res["png_simple"])
+            st.download_button(
+                "Download all maps (ZIP, one folder per file)",
+                data=each["zip"],
+                file_name="maps_per_file.zip",
+                mime="application/zip"
+            )
 # --------------------------------------------------
 # 5. GENERATE INTERACTION MAP
 # --------------------------------------------------
 
-if st.button("Generate interaction map", type="primary"):
+if same_protein and st.button("Generate interaction map", type="primary"):
 
     if not files:
         st.error("Please upload at least one PDB file.")
@@ -923,7 +1016,7 @@ if st.button("Generate interaction map", type="primary"):
             )
         st.session_state["map_chains"] = (chain1, chain2)
 
-result = st.session_state.get("map_result")
+result = st.session_state.get("map_result") if same_protein else None
 
 if result is not None:
     if not result["ok"]:
