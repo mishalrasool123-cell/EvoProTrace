@@ -84,6 +84,8 @@ def calculate_sequence_identity(seq1, seq2):
     """Calculate amino-acid identity from a global pairwise alignment."""
     if not seq1 or not seq2:
         return 0.0
+    if seq1 == seq2:
+        return 100.0
 
     aligned1, aligned2 = pairwise_align(seq1, seq2)
 
@@ -424,7 +426,13 @@ def conservation_bar_chart(score_df, counts=None):
         chart,
         color=["#2E8B57", "#2B83BA", "#ABD9E9", "#FDAE61", "#D7191C"]
     )
-    
+
+
+@st.cache_data(show_spinner="Comparing sequences...")
+def cached_identity_report(infos):
+    return build_protein_identity_report(infos)
+
+
 st.set_page_config(
     page_title="EvoProTrace",
     page_icon="🧬",
@@ -478,7 +486,7 @@ if n_files:
 
     file_infos = {f.name: read_structure_info(f.getvalue()) for f in files}
 
-    identity_rows = build_protein_identity_report(file_infos)
+    identity_rows = cached_identity_report(file_infos)
 
     if identity_rows:
         st.caption(
@@ -907,7 +915,7 @@ result = st.session_state.get("map_result")
 if result is not None:
     if not result["ok"]:
         st.error("Analysis failed.")
-        st.code(result.get("log", ""))
+        st.code(result["error"] or result.get("log", ""))
 
     else:
         st.success("Analysis completed.")
