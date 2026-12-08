@@ -165,3 +165,27 @@ def run_map(structures, mode, side1, side2, thresholds, min_complexes,
         out["zip"] = buf.getvalue()
         out["ok"] = True
     return out
+
+
+def run_map_each(items, mode, thresholds, min_sep=3, require_contact=False):
+    """Run one separate map per file.
+    items: list of {"name": file name, "data": bytes, "side1": {...},
+           "side2": {...} or None, "label_files": {...} or None}
+    Returns {"results": [(file name, result dict)], "zip": bytes}."""
+    results = []
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for item in items:
+            res = run_map(
+                [(item["name"], item["data"])], mode,
+                item["side1"], item["side2"], thresholds, 1,
+                min_sep=min_sep, require_contact=require_contact,
+                label_files=item.get("label_files"))
+            results.append((item["name"], res))
+            if res["ok"] and res["zip"]:
+                stem = os.path.basename(item["name"]).rsplit(".", 1)[0]
+                with zipfile.ZipFile(BytesIO(res["zip"])) as inner:
+                    for member in inner.namelist():
+                        z.writestr(stem + "/" + member,
+                                   inner.read(member))
+    return {"results": results, "zip": buf.getvalue()}
