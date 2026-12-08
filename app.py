@@ -1374,6 +1374,33 @@ if files:
         "utf-8",
         errors="replace"
     )
+    if not same_protein and mode == "pp":
+        info_v = file_infos.get(selected_file.name, {})
+        chains_v = sorted(info_v)
+        if len(chains_v) >= 2:
+            sugg_v = suggest_pair(pdb_text, info_v)
+            v1, v2 = st.columns(2)
+            with v1:
+                chain1 = st.selectbox(
+                    "Viewer: first chain", chains_v,
+                    index=chains_v.index(sugg_v[0]) if sugg_v else 0,
+                    key=f"view1_{selected_file.name}"
+                )
+            with v2:
+                others_v = [c for c in chains_v if c != chain1]
+                idx_v = (
+                    others_v.index(sugg_v[1])
+                    if sugg_v and chain1 == sugg_v[0]
+                    and sugg_v[1] in others_v
+                    else 0
+                )
+                chain2 = st.selectbox(
+                    "Viewer: second chain", others_v,
+                    index=idx_v,
+                    key=f"view2_{selected_file.name}_{chain1}"
+                )
+        else:
+            st.warning("This file has fewer than two chains.")
 
     pdb_conservation = {}
     sequence_scores = None
@@ -1388,7 +1415,8 @@ if files:
             auto_item[0], chain_sequences(files, file_infos, chain1)
         )
     if (
-        "msa" in st.session_state
+        same_protein
+        and "msa" in st.session_state
         and "msa_sequences" in st.session_state
     ):
         sources["Uploaded FASTA alignment"] = (
@@ -1525,7 +1553,7 @@ if files:
     color_choice = "First chain"
     pdb_conservation2 = {}
 
-    if mode == "pp" and chain2:
+    if same_protein and mode == "pp" and chain2:
         color_choice = st.selectbox(
             "Show conservation colors on",
             ["First chain", "Second chain", "Both chains"]
