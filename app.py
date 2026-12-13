@@ -605,9 +605,16 @@ if n_files:
             "Matched structures lists chains with at least 90% identity."
         )
 
-        show_centered(
-            pd.DataFrame(identity_rows),
-            height=1500
+        identity_df = pd.DataFrame(identity_rows)
+
+        show_centered(identity_df, height=400)
+
+        st.download_button(
+            "Download identity table (CSV)",
+            data=identity_df.to_csv(index=False),
+            file_name="protein_identity_table.csv",
+            mime="text/csv",
+            key="dl_identity_table"
         )
     else:
         st.warning("No protein sequences could be extracted from the uploaded files.")
