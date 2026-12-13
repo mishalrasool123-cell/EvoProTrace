@@ -607,7 +607,7 @@ if n_files:
 
         show_centered(
             pd.DataFrame(identity_rows),
-            height=400
+            height=1500
         )
     else:
         st.warning("No protein sequences could be extracted from the uploaded files.")
