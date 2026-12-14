@@ -1763,14 +1763,18 @@ if files:
         show_labels = st.checkbox(
             "Show residue labels on the structure", value=True
         )
+        show_hla_sticks = st.checkbox(
+            "Show sticks for the first chain's contact residues", value=True
+        )
         labelled_residues = set()
 
         for (resi1, resi2), pair in residue_pairs.items():
 
-            viewer.addStyle(
-                {"chain": chain1, "resi": resi1},
-                {"stick": {"color": "yellow"}}
-            )
+            if show_hla_sticks:
+                viewer.addStyle(
+                    {"chain": chain1, "resi": resi1},
+                    {"stick": {"color": "yellow"}}
+                )
 
             viewer.addStyle(
                 {"chain": chain2, "resi": resi2},
