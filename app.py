@@ -312,7 +312,8 @@ def show_centered(df, height=400):
             f'<td style="{cell}">{v}</td>' for v in row
         ) + "</tr>"
     html = (
-        f'<div style="max-height:{height}px;overflow:auto">'
+        f'<div style="max-height:{height}px;overflow:auto;'
+        f'margin-bottom:1.2rem">'
         f'<table style="border-collapse:collapse;width:100%">'
         f"<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
         f"</div>"
@@ -608,6 +609,10 @@ if n_files:
         identity_df = pd.DataFrame(identity_rows)
 
         show_centered(identity_df, height=400)
+
+        st.markdown(
+            "<div style='height:12px'></div>", unsafe_allow_html=True
+        )
 
         st.download_button(
             "Download identity table (CSV)",
