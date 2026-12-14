@@ -53,10 +53,12 @@ For the dataset, analysis settings, detailed results, and scientific interpretat
 
 Getting started
 
+```bash
 git clone https://github.com/mishalrasool123-cell/EvoProTrace.git
 cd EvoProTrace
 pip install -r requirements.txt
 streamlit run app.py
+```
 
 MAFFT is optional. If unavailable, EvoProTrace uses its built-in center-star alignment method.
 
