@@ -1755,6 +1755,9 @@ if files:
         # Highlight interacting residues
         # ------------------------------------------
 
+        show_labels = st.checkbox(
+            "Show residue labels on the structure", value=True
+        )
         labelled_residues = set()
 
         for (resi1, resi2), pair in residue_pairs.items():
@@ -1769,7 +1772,7 @@ if files:
                 {"stick": {"color": "yellow"}}
             )
 
-            if (chain1, resi1) not in labelled_residues:
+            if show_labels and (chain1, resi1) not in labelled_residues:
 
                 viewer.addLabel(
                     f"{pair['a']['resname']}{resi1}",
@@ -1786,7 +1789,7 @@ if files:
 
                 labelled_residues.add((chain1, resi1))
 
-            if (chain2, resi2) not in labelled_residues:
+            if show_labels and (chain2, resi2) not in labelled_residues:
 
                 viewer.addLabel(
                     f"{pair['b']['resname']}{resi2}",
