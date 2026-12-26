@@ -1,0 +1,30 @@
+reference pair,compared pair,reference types,compared types,result
+PHE 8 – PHE 56,PHE 8 – PHE 56,hydrophobic,hydrophobic,conserved
+ARG 17 – ASP 34,ARG 17 – ASP 34,"hbond, salt_bridge",none,lost
+ILE 23 – LEU 54,ILE 23 – LEU 54,hydrophobic,hydrophobic,conserved
+TYR 27 – TYR 63,TYR 27 – TYR 63,hbond,hbond,conserved
+GLN 32 – ASP 53,GLN 32 – ASP 53,hbond,hbond,conserved
+ARG 35 – ASP 53,ARG 35 – ASP 53,"hbond, salt_bridge","hbond, salt_bridge",conserved
+ARG 48 – ASP 53,ARG 48 – ASP 53,"hbond, salt_bridge","hbond, salt_bridge",conserved
+GLN 96 – HIS 31,GLN 96 – HIS 31,hbond,hbond,conserved
+GLN 96 – TRP 60,GLN 96 – TRP 60,hbond,hbond,conserved
+MET 98 – TRP 60,MET 98 – TRP 60,hydrophobic,none,lost
+ALA 117 – TRP 60,ALA 117 – TRP 60,hydrophobic,hydrophobic,conserved
+ASP 122 – TRP 60,ASP 122 – TRP 60,hbond,hbond,conserved
+THR 190 – ASP 98,THR 190 – ASP 98,hbond,hbond,conserved
+HIS 192 – ASP 98,HIS 192 – ASP 98,hbond,hbond,conserved
+ARG 202 – ASP 98,ARG 202 – ASP 98,"hbond, salt_bridge","hbond, salt_bridge",conserved
+TRP 204 – ASP 98,TRP 204 – ASP 98,hbond,hbond,conserved
+GLU 232 – GLN 8,GLU 232 – GLN 8,hbond,hbond,conserved
+GLU 232 – SER 28,GLU 232 – SER 28,hbond,none,lost
+ARG 234 – GLN 8,ARG 234 – GLN 8,hbond,hbond,conserved
+ARG 234 – TYR 10,ARG 234 – TYR 10,pi_cation,pi_cation,conserved
+ARG 234 – MET 99,ARG 234 – MET 99,hbond,hbond,conserved
+PRO 235 – TYR 10,PRO 235 – TYR 10,hbond,hbond,conserved
+PRO 235 – TYR 26,PRO 235 – TYR 26,hydrophobic,hydrophobic,conserved
+PRO 235 – LEU 65,PRO 235 – LEU 65,hydrophobic,none,lost
+ALA 236 – ARG 12,ALA 236 – ARG 12,hbond,hbond,conserved
+ALA 236 – ASN 24,ALA 236 – ASN 24,hbond,hbond,conserved
+GLY 237 – ARG 12,GLY 237 – ARG 12,none,hbond,gained
+GLN 242 – ARG 12,GLN 242 – ARG 12,hbond,hbond,conserved
+TRP 244 – MET 99,TRP 244 – MET 99,hbond,"hbond, hydrophobic",partly retained
