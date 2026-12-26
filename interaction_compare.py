@@ -178,3 +178,29 @@ def compare_step(files, file_infos, thresholds, require_contact=False):
     st.download_button(
         "Download comparison (CSV)", table.to_csv(index=False),
         "interaction_comparison.csv", "text/csv")
+
+    # ---------- Ortholog / paralog summary ----------
+    relation = st.selectbox(
+        "How are these two proteins related?",
+        ["Not specified", "Mutant or variant", "Orthologs", "Paralogs"],
+        key="cmp_relation")
+
+    for p, partner in enumerate(("First chain", "Second chain")):
+        res_a = load_side(ref.getvalue(), chains_ref[p])[1]
+        res_b = load_side(other.getvalue(), chains_other[p])[1]
+        map_a, map_b = column_map(res_a, res_b)
+        shared = set(map_a) & set(map_b)
+        same = sum(res_a[map_a[c] - 1][1] == res_b[map_b[c] - 1][1]
+                   for c in shared)
+        if shared:
+            st.write(f"{partner} identity: {100 * same / len(shared):.1f}% "
+                     f"over {len(shared)} aligned residues")
+
+    kept = ["conserved", "retained despite substitution"]
+    differ = ["lost", "gained", "type changed", "partly retained"]
+    if relation == "Orthologs":
+        st.markdown("**Interactions kept across the two species**")
+        st.dataframe(table[table["result"].isin(kept)], hide_index=True)
+    elif relation in ("Paralogs", "Mutant or variant"):
+        st.markdown("**Interactions that differ**")
+        st.dataframe(table[table["result"].isin(differ)], hide_index=True)
