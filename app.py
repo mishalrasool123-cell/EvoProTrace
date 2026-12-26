@@ -29,6 +29,7 @@ from difflib import SequenceMatcher
 from protein_prep import preparation_step
 from residue_mapping import mapping_step
 from interaction_compare import compare_step
+from superpose import superpose_step
 
 THREE_TO_ONE = {
     "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
@@ -1214,6 +1215,7 @@ compare_step(files, file_infos, {
     "pi_stacking_angle": pistack_angle if pistack_angle > 0 else None,
     "pi_stacking_t_shaped": pistack_tshape
 }, require_contact)
+superpose_step(files, file_infos)
 st.divider()
 st.header("Automatic sequence alignment from the PDB files")
 
