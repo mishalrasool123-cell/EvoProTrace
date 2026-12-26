@@ -26,6 +26,7 @@ from msa_tools import (
     pairwise_align
 )
 from difflib import SequenceMatcher
+from protein_prep import preparation_step
 
 THREE_TO_ONE = {
     "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
@@ -573,6 +574,7 @@ files = st.file_uploader(
     type=["pdb"],
     accept_multiple_files=True
 )
+files = preparation_step(files)
 protein_mode = st.radio(
     "Are the uploaded structures the same protein or different proteins?",
     ["Same protein in all files", "Different proteins in each file"],
