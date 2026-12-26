@@ -406,7 +406,7 @@ def column_interaction_counts(aligned, ref_name, residue_numbers, counts):
 
 
 def conservation_bar_chart(score_df, counts=None):
-    """Green bars. Interacting columns go from blue (few) to red (many)."""
+    """Grey = no interaction. Four colours = few to many interactions."""
     data = score_df["conservation"].reset_index(drop=True)
     x = score_df["column"].reset_index(drop=True).values
     if counts is None or max(counts) <= 0:
@@ -420,18 +420,18 @@ def conservation_bar_chart(score_df, counts=None):
         cnt, bins=np.linspace(0, cnt.max(), 5), labels=False
     )
     names = [
-        "Interacting: fewest (blue)",
-        "Interacting: few",
-        "Interacting: many",
-        "Interacting: most (red)",
+        "1 Interacting: fewest",
+        "2 Interacting: few",
+        "3 Interacting: many",
+        "4 Interacting: most",
     ]
     chart = pd.DataFrame(index=x)
-    chart["No interaction (green)"] = data.where(levels.isna(), 0).values
+    chart["0 No interaction"] = data.where(levels.isna(), 0).values
     for k, name in enumerate(names):
         chart[name] = data.where(levels == k, 0).values
     st.bar_chart(
         chart,
-        color=["#2E8B57", "#2B83BA", "#ABD9E9", "#FDAE61", "#D7191C"]
+        color=["#BFBFBF", "#648FFF", "#785EF0", "#DC267F", "#FFB000"]
     )
 
 
