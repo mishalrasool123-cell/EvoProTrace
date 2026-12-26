@@ -28,6 +28,7 @@ from msa_tools import (
 from difflib import SequenceMatcher
 from protein_prep import preparation_step
 from residue_mapping import mapping_step
+from interaction_compare import compare_step
 
 THREE_TO_ONE = {
     "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
@@ -1207,6 +1208,12 @@ if result is not None:
 
 
 mapping_step(files, file_infos)
+compare_step(files, file_infos, {
+    "contact": contact, "hbond": hbond, "salt_bridge": salt,
+    "pi_cation": picat, "hydrophobic": hydro, "pi_stacking": pistack,
+    "pi_stacking_angle": pistack_angle if pistack_angle > 0 else None,
+    "pi_stacking_t_shaped": pistack_tshape
+}, require_contact)
 st.divider()
 st.header("Automatic sequence alignment from the PDB files")
 
