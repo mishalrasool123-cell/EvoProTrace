@@ -27,6 +27,7 @@ from msa_tools import (
 )
 from difflib import SequenceMatcher
 from protein_prep import preparation_step
+from residue_mapping import mapping_step
 
 THREE_TO_ONE = {
     "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
@@ -1205,6 +1206,7 @@ if result is not None:
         )
 
 
+mapping_step(files, file_infos)
 st.divider()
 st.header("Automatic sequence alignment from the PDB files")
 
