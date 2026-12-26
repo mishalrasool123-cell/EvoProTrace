@@ -1,4 +1,4 @@
-"""Superimpose two structures and show them in one 3D view."""
+"""Superimpose several structures and show them in one 3D view."""
 import re
 
 import numpy as np
@@ -8,6 +8,8 @@ import streamlit.components.v1 as components
 
 from msa_tools import align_sequences
 from residue_mapping import AA, chain_residue_list
+
+COLORS = ["#648FFF", "#FFB000", "#785EF0", "#FE6100", "#2E8B57", "#8C8C8C"]
 
 
 def ca_coordinates(data, chain):
@@ -77,9 +79,6 @@ def superimpose(ref, chain_ref, other, chain_other):
     return "\n".join(lines), pairs, rmsd, len(used)
 
 
-COLORS = ["#648FFF", "#FFB000", "#785EF0", "#FE6100", "#2E8B57", "#8C8C8C"]
-
-
 def superpose_step(files, file_infos):
     """Streamlit panel: overlay any number of structures on a reference."""
     st.subheader("Superimposed 3D view")
@@ -114,8 +113,6 @@ def superpose_step(files, file_infos):
             key=f"sup_chain_{i}_{name}")
 
     show_diff = st.checkbox("Highlight residues that differ", value=True)
-    if not st.checkbox("Show superimposed structures"):
-        return
 
     ref_data = files[ref_i].getvalue()
     ref_text = "\n".join(
